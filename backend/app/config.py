@@ -7,7 +7,7 @@ import secrets
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 log = logging.getLogger(__name__)
@@ -66,6 +66,15 @@ class Settings(BaseSettings):
     copilot_model: str = "claude-opus-5-5"
 
     otel_exporter_otlp_endpoint: str | None = None
+
+    @field_validator("database_url")
+    @classmethod
+    def _psycopg_driver(cls, v: str) -> str:
+        """PaaS hosts (Render, Heroku, ...) hand out postgres:// or postgresql:// URLs; this app uses psycopg 3."""
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+psycopg://" + v[len(prefix):]
+        return v
 
     def effective_jwt_secret(self) -> str:
         if self.jwt_secret:
